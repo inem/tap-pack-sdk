@@ -772,9 +772,9 @@
         document.documentElement.appendChild(style);
       }
       style.textContent = '[data-youtube-ui-card-action]{opacity:0!important;pointer-events:none!important;transition:opacity .12s ease}'
-        + ':is(ytd-rich-item-renderer,ytd-video-renderer,ytd-grid-video-renderer,ytd-compact-video-renderer,yt-lockup-view-model):hover [data-youtube-ui-card-action],'
+        + ':is(ytd-rich-item-renderer,ytd-video-renderer,ytd-grid-video-renderer,ytd-compact-video-renderer,yt-lockup-view-model,yt-thumbnail-view-model,ytd-thumbnail,ytd-rich-grid-media):hover [data-youtube-ui-card-action],'
         + '[data-tap-card-hot] [data-youtube-ui-card-action],'
-        + '[data-youtube-ui-card-action]:focus-within{opacity:1!important;pointer-events:auto!important;z-index:30}';
+        + '[data-youtube-ui-card-action]:focus-within{opacity:1!important;pointer-events:auto!important;z-index:9999!important}';
     },
 
     _layoutVideoCardCornerActions(entry) {
@@ -817,7 +817,7 @@
         bottom: '8px',
         width: '40px',
         height: '40px',
-        zIndex: '4',
+        zIndex: '30',
         color: 'var(--yt-spec-text-primary, currentColor)',
       });
       Object.assign(button.style, {

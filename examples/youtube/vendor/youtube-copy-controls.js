@@ -759,14 +759,6 @@
   }
 
   var hotCard = null;
-  function setCardActionsVisible(card, visible) {
-    if (!card) return;
-    Array.from(card.querySelectorAll('[data-youtube-ui-card-action]')).forEach(function(slot) {
-      slot.style.setProperty('opacity', visible ? '1' : '0', 'important');
-      slot.style.setProperty('pointer-events', visible ? 'auto' : 'none', 'important');
-      if (visible) slot.style.setProperty('z-index', '30', 'important');
-    });
-  }
   function markHot(entry) {
     var next = null;
     if (entry && entry.id) {
@@ -775,12 +767,10 @@
     }
     if (hotCard && hotCard !== next) {
       delete hotCard.dataset.tapCardHot;
-      setCardActionsVisible(hotCard, false);
     }
     hotCard = next;
     if (next) {
       next.dataset.tapCardHot = '';
-      setCardActionsVisible(next, true);
     }
   }
 

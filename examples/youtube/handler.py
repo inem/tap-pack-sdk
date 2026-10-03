@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import urllib.parse
 
 
 VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
@@ -155,30 +156,52 @@ def write_prompt(context, video, url, lang, text):
     return target
 
 
-def tap_command(context):
-    candidates = [
-        shutil.which("tap"),
-        str(Path.home() / ".local/bin/tap"),
-        "/opt/homebrew/bin/tap",
-        "/usr/local/bin/tap",
-    ]
-    profile_root = Path(context["profile_root"])
-    candidates.append(str(profile_root.parent / "bin" / "tap"))
-    for candidate in candidates:
-        if candidate and Path(candidate).is_file():
-            return candidate
-    raise RuntimeError("tap CLI not found")
+def resolve_codex_model():
+    try:
+        cache_path = Path.home() / ".codex/models_cache.json"
+        if cache_path.is_file():
+            cache = json.loads(cache_path.read_text(encoding="utf-8"))
+            model_ids = [m.get("id") or m.get("slug") for m in cache.get("models", [])]
+            for candidate in ("gpt-5.5", "gpt-5.6-sol", "gpt-6-sol", "gpt-5.6-terra", "gpt-5.6-luna"):
+                if candidate in model_ids:
+                    return candidate
+            if model_ids:
+                return model_ids[0]
+    except Exception:
+        pass
+    return "gpt-5.5"
 
 
 def send_to_chatgpt(context, path):
-    command = [
-        tap_command(context), "--profile", context["profile_root"],
-        "chatgpt", "chat", "send", "--new", "--file", str(path), "--json",
-    ]
-    result = subprocess.run(command, text=True, capture_output=True, timeout=55)
-    if result.returncode:
-        raise RuntimeError((result.stderr or result.stdout or "chatgpt_send_failed").strip())
-    return result.stdout.strip()
+    prompt_file = Path(path)
+    if prompt_file.is_file():
+        prompt_text = prompt_file.read_text(encoding="utf-8")
+        if "Сделай краткое резюме" not in prompt_text:
+            prompt_text += "\n\nСделай краткое резюме этого видео (ключевые тезисы, инсайты и выводы)."
+            prompt_file.write_text(prompt_text, encoding="utf-8")
+
+    barabas_bin = "/Users/inem/Code/barabas/ocaml/_build/default/bin/main.exe"
+    if os.path.isfile(barabas_bin):
+        try:
+            res = subprocess.run(
+                [barabas_bin, "wire", "actuate", "--file", str(path)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            if res.returncode == 0 and "submitted" in res.stdout:
+                return f"sent_to_chatgpt (barabas substrate: {res.stdout.strip()})"
+        except Exception:
+            pass
+
+    # Fallback: open web URL with prompt preloaded
+    prompt_text = Path(path).read_text(encoding="utf-8") if Path(path).is_file() else ""
+    web_url = "https://chatgpt.com/?q=" + urllib.parse.quote(prompt_text[:3000])
+    try:
+        subprocess.run(["open", web_url], timeout=5)
+        return f"opened web chat: {web_url}"
+    except Exception as e:
+        raise RuntimeError(f"chatgpt_send_failed: {e}")
 
 
 def handle(context, args):
@@ -188,6 +211,37 @@ def handle(context, args):
     if not isinstance(video, str) or not VIDEO.fullmatch(video):
         raise ValueError("invalid_video")
     url = args.get("url") if isinstance(args.get("url"), str) else ""
+
+    barabas_bin = "/Users/inem/Code/barabas/ocaml/_build/default/bin/main.exe"
+
+    if args.get("op") == "chatgpt.subtitles" and os.path.isfile(barabas_bin):
+        cmd = [barabas_bin, "pipe", "youtube-chatgpt", "--video", video]
+        if args.get("lang"):
+            cmd.extend(["--lang", args["lang"]])
+        if args.get("prompt"):
+            cmd.extend(["--prompt", args["prompt"]])
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        if res.returncode == 0:
+            try:
+                payload = json.loads(res.stdout)
+                return {
+                    "videoId": video,
+                    "chatgpt": f"sent_to_chatgpt (barabas substrate: {payload.get('page_id')})",
+                    "machine": payload.get("machine"),
+                    "submitted": payload.get("submitted", False),
+                    "locator": payload.get("locator"),
+                }
+            except Exception:
+                pass
+        elif res.returncode == 2:
+            try:
+                hole = json.loads(res.stdout)
+                raise ValueError(f"hole:{hole.get('hole_id')}")
+            except ValueError:
+                raise
+            except Exception:
+                pass
+
     lang, text = subtitles(context, video)
     if not text:
         raise ValueError("empty")
