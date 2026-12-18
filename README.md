@@ -154,6 +154,13 @@ requests from local fixtures; they do not contact the public example sites. Outp
 paths must be fresh for builds. Browser reports/screenshots are test artifacts,
 not pack files.
 
+## Capture subscriptions
+
+A pack that reads captured responses declares which bodies it needs in the author
+definition's optional `capture.subscribe` (rules `{origin, path, methods?, query?,
+encoding?}`; see Core's pack contract). The SDK copies `capture` into the manifest
+and Core validates it. Without it the host keeps every body of the pack's origins.
+
 ## Page observations
 
 Stable user-facing capabilities belong in the author definition's optional

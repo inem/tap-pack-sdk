@@ -33,6 +33,20 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(checked['install_enable_disable_uninstall'], 'passed')
         self.assertEqual(checked['missing_grants'], 'rejected')
 
+    def test_capture_subscription_reaches_the_validated_manifest(self):
+        path = self.project / 'tap-pack.json'
+        spec = json.loads(path.read_text())
+        spec['access']['capabilities'].append('capture.read')
+        spec['capture'] = {'subscribe': [{'origin': 'https://articles.example', 'path': '/api/'}]}
+        path.write_text(json.dumps(spec))
+        sdk.build(self.project, self.root / 'out', BUN)
+        manifest = json.loads((self.root / 'out' / 'pack' / 'pack.json').read_text())
+        self.assertEqual(manifest['capture'], spec['capture'])
+        spec['capture']['subscribe'][0]['origin'] = 'https://other.example'
+        path.write_text(json.dumps(spec))
+        with self.assertRaisesRegex(ValueError, 'access.origins'):
+            sdk.build(self.project, self.root / 'bad', BUN)
+
     def test_build_source_provenance_is_null_without_git(self):
         # A non-git author tree records null provenance and stays byte-identical,
         # so the reproducibility guarantee above is unaffected.
